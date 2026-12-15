@@ -1,0 +1,56 @@
+{
+    "name": "chazbit/stripe-doctor",
+    "description": "Check that a Laravel app's Stripe account is wired right, and set it up from code. Works with or without Cashier.",
+    "keywords": ["laravel", "stripe", "cashier", "billing", "webhooks", "doctor", "health-check", "provisioning"],
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {"name": "Charles Griffin", "homepage": "https://chazbit.com"}
+    ],
+    "require": {
+        "php": "^8.3",
+        "illuminate/cache": "^11.0|^12.0|^13.0",
+        "illuminate/console": "^11.0|^12.0|^13.0",
+        "illuminate/contracts": "^11.0|^12.0|^13.0",
+        "illuminate/mail": "^11.0|^12.0|^13.0",
+        "illuminate/routing": "^11.0|^12.0|^13.0",
+        "illuminate/support": "^11.0|^12.0|^13.0",
+        "stripe/stripe-php": "^21.0"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^9.0|^10.0|^11.0",
+        "pestphp/pest": "^3.0|^4.0",
+        "pestphp/pest-plugin-laravel": "^3.0|^4.0"
+    },
+    "suggest": {
+        "laravel/cashier": "When installed, its Stripe key is used and its webhook endpoint is checked with no extra setup."
+    },
+    "autoload": {
+        "psr-4": {
+            "Chazbit\\StripeDoctor\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Chazbit\\StripeDoctor\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Chazbit\\StripeDoctor\\Infrastructure\\Providers\\StripeDoctorServiceProvider"
+            ]
+        }
+    },
+    "scripts": {
+        "test": "vendor/bin/pest"
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
