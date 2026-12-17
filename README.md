@@ -1,5 +1,9 @@
 # Stripe Doctor
 
+[![tests](https://github.com/chazbit/stripe-doctor/actions/workflows/tests.yml/badge.svg)](https://github.com/chazbit/stripe-doctor/actions)
+[![Packagist](https://img.shields.io/packagist/v/chazbit/stripe-doctor)](https://packagist.org/packages/chazbit/stripe-doctor)
+[![License](https://img.shields.io/packagist/l/chazbit/stripe-doctor)](LICENSE)
+
 One command that tells you what's wrong with your Laravel app's Stripe setup.
 
 ```bash
