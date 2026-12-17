@@ -16,6 +16,9 @@ use Illuminate\Console\Command;
  *
  * Makes the Stripe account behind STRIPE_SECRET_KEY match the app (ProvisionService). In live mode
  * it asks first, defaulting to No.
+ *
+ * Exit code 0 means Stripe matches. It is 1 when a change failed, and also when everything was
+ * applied but a step is left that only a person can do in the Stripe Dashboard.
  */
 final class StripeProvisionCommand extends Command
 {
@@ -44,7 +47,7 @@ final class StripeProvisionCommand extends Command
             return self::FAILURE;
         }
 
-        if ($plan->isEmpty()) {
+        if ($plan->isEmpty() && ! $plan->needsAPerson()) {
             $this->info('Stripe already matches. Nothing to change.');
 
             return self::SUCCESS;
@@ -54,12 +57,27 @@ final class StripeProvisionCommand extends Command
         foreach ($plan->changes as $i => $change) {
             $this->line(sprintf('  %d. %s', $i + 1, $change->summary()));
         }
+        if ($plan->needsAPerson()) {
+            if (! $plan->isEmpty()) {
+                $this->newLine();
+            }
+            $this->line('  <fg=yellow>Needs you first (Stripe\'s API can\'t do this):</>');
+            foreach ($plan->manualSteps as $step) {
+                $this->line("  <fg=yellow>☐</> {$step}");
+            }
+        }
         $this->newLine();
 
         if ($this->option('dry-run')) {
             $this->comment('Dry run — nothing changed.');
 
             return self::SUCCESS;
+        }
+
+        if ($plan->isEmpty()) {
+            $this->warn('Nothing else to change. Do the step above, then run stripe:provision again.');
+
+            return self::FAILURE;
         }
 
         if (! $this->option('force')) {
@@ -81,6 +99,11 @@ final class StripeProvisionCommand extends Command
         $this->newLine();
         if ($outcome->failureCount() > 0) {
             $this->error("{$outcome->failureCount()} change(s) failed. Fix what the messages say and run stripe:provision again (it only redoes what's still missing).");
+
+            return self::FAILURE;
+        }
+        if ($plan->needsAPerson()) {
+            $this->warn('Applied. One step still needs you (above). Do it, then run stripe:provision again.');
 
             return self::FAILURE;
         }

@@ -28,9 +28,27 @@ use Chazbit\StripeDoctor\Domain\ValueObjects\StripeSnapshot;
  *
  * Order matters and is fixed: products/prices → portal (which needs the price ids) → payment
  * methods → webhooks.
+ *
+ * One thing Stripe's API can't do at all is create an account's first default Customer Portal.
+ * That is never planned as a change; manualSteps() says what a person has to do instead.
  */
 final class ProvisionPlanFns
 {
+    /** How to get the first default Customer Portal, worded to follow "Customer Portal: " or "To fix: ". */
+    public const FIRST_PORTAL_SAVE = 'open Settings → Billing → Customer portal in the Stripe Dashboard and click "Save changes" once '
+        . '(Stripe\'s API can\'t create the first default portal), then run stripe:provision again to apply your portal settings.';
+
+    /**
+     * What a person has to do in the Stripe Dashboard before the account can match, because the
+     * API can't. Shown with the plan, so nobody finds out by watching a change fail.
+     *
+     * @return list<string>
+     */
+    public static function manualSteps(DesiredState $want, StripeSnapshot $have): array
+    {
+        return $want->portal !== null && $have->portal === null ? ['Customer Portal: ' . self::FIRST_PORTAL_SAVE] : [];
+    }
+
     /** @return list<Change> */
     public static function plan(DesiredState $want, StripeSnapshot $have): array
     {
@@ -99,11 +117,9 @@ final class ProvisionPlanFns
     /** @return list<Change> */
     private static function portal(DesiredState $want, StripeSnapshot $have): array
     {
-        if ($want->portal === null) {
+        // No default portal yet: only the dashboard can create it (see manualSteps()).
+        if ($want->portal === null || $have->portal === null) {
             return [];
-        }
-        if ($have->portal === null) {
-            return [new UpdatePortal(null, $want->portal)];
         }
 
         $ids = [];

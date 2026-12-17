@@ -22,6 +22,7 @@ declare(strict_types=1);
 |   ./vendor/bin/pest tests/Unit/DoctorCheckFnsTest.php --filter="checks a detected webhook the definition does not list"
 |   ./vendor/bin/pest tests/Unit/DoctorCheckFnsTest.php --filter="leaves a detected webhook to the definition when it lists that url"
 |   ./vendor/bin/pest tests/Unit/DoctorCheckFnsTest.php --filter="lists an endpoint the definition does not mention"
+|   ./vendor/bin/pest tests/Unit/DoctorCheckFnsTest.php --filter="says how to get the first default portal when there is none"
 */
 
 use Chazbit\StripeDoctor\Domain\Functions\DoctorCheckFns;
@@ -181,4 +182,12 @@ it('lists an endpoint the definition does not mention', function () {
 
     expect(spd_lines($results, CheckStatus::FAIL))->toBe([])
         ->and(spd_lines($results, CheckStatus::WARN))->toBe(['Webhooks: https://old.acme.test/hooks is disabled, so Stripe sends it nothing.']);
+});
+
+it('says how to get the first default portal when there is none', function () {
+    $results = DoctorCheckFns::run(Fixtures::want(manual: []), spd_snapshot(spd_healthy(), ['portal' => null]), appIsProduction: true);
+
+    expect(spd_lines($results, CheckStatus::FAIL))->toBe([
+        'Portal: No default Customer Portal yet, so customers can\'t manage billing. To fix: open Settings → Billing → Customer portal in the Stripe Dashboard and click "Save changes" once (Stripe\'s API can\'t create the first default portal), then run stripe:provision again to apply your portal settings.',
+    ]);
 });

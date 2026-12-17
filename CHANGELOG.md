@@ -1,6 +1,17 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.1
+
+Found by running `stripe:provision` against a brand-new Stripe sandbox.
+
+- Stripe's API can't create an account's first default Customer Portal. That used to be planned
+  as a change ("Create the default Customer Portal configuration") which then failed in red on
+  every run. It is now shown with the plan as a step for a person, and nothing is reported as failed.
+- `stripe:provision` exits 1 while that step is outstanding, so a CI run still notices.
+- `stripe:doctor` says how to fix a missing default portal.
+- README: says where the `state` block goes in the config file.
+
+## 0.1.0
 
 First public version, extracted from the Finappses codebase where it ran as StripePreflight.
 

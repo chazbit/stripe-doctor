@@ -44,7 +44,9 @@ final class ProvisionService
             ? StripeDoctorException::wrongLiveAccount($have->accountId, $want->expectedLiveAccount)->getMessage()
             : null;
 
-        return new ProvisionPlan($want, $have, $refusal === null ? ProvisionPlanFns::plan($want, $have) : [], $refusal);
+        return $refusal !== null
+            ? new ProvisionPlan($want, $have, [], $refusal)
+            : new ProvisionPlan($want, $have, ProvisionPlanFns::plan($want, $have), null, ProvisionPlanFns::manualSteps($want, $have));
     }
 
     /**

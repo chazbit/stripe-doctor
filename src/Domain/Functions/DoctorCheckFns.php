@@ -152,7 +152,7 @@ final class DoctorCheckFns
             return [];
         }
         if ($have->portal === null) {
-            return [CheckResult::fail('Portal', 'No active default Customer Portal configuration — customers can\'t manage billing.')];
+            return [CheckResult::fail('Portal', 'No default Customer Portal yet, so customers can\'t manage billing. To fix: ' . ProvisionPlanFns::FIRST_PORTAL_SAVE)];
         }
 
         $ids = [];

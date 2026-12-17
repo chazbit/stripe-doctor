@@ -18,6 +18,8 @@ declare(strict_types=1);
 |   ./vendor/bin/pest tests/Feature/ProvisionAndDoctorCommandsTest.php --filter="applies every change on yes and clears the cached price ids"
 |   ./vendor/bin/pest tests/Feature/ProvisionAndDoctorCommandsTest.php --filter="says so when Stripe already matches"
 |   ./vendor/bin/pest tests/Feature/ProvisionAndDoctorCommandsTest.php --filter="keeps going past a failed change and exits 1"
+|   ./vendor/bin/pest tests/Feature/ProvisionAndDoctorCommandsTest.php --filter="shows the portal step with the plan and exits 1 after applying the rest"
+|   ./vendor/bin/pest tests/Feature/ProvisionAndDoctorCommandsTest.php --filter="says only the portal step is left on the next run"
 |   ./vendor/bin/pest tests/Feature/ProvisionAndDoctorCommandsTest.php --filter="passes the doctor when everything is wired"
 |   ./vendor/bin/pest tests/Feature/ProvisionAndDoctorCommandsTest.php --filter="fails the doctor and emails the report"
 */
@@ -34,7 +36,6 @@ use Illuminate\Support\Facades\Mail;
 use Chazbit\StripeDoctor\Tests\Support\FakeStripeAccount;
 use Chazbit\StripeDoctor\Tests\Support\Fixtures;
 use Chazbit\StripeDoctor\Tests\Support\FixedDesiredState;
-
 
 function spc_use(StripeSnapshot $snapshot, ?DesiredState $want = null): FakeStripeAccount
 {
@@ -121,6 +122,42 @@ it('keeps going past a failed change and exits 1', function () {
         ->assertExitCode(1);
 
     expect(count($stripe->applied))->toBe(1); // the new price still went in
+});
+
+it('shows the portal step with the plan and exits 1 after applying the rest', function () {
+    $stripe = spc_use(Fixtures::empty());
+
+    $this->artisan('stripe:provision', ['--force' => true])
+        ->expectsOutputToContain('1. Create product "Acme Monthly"')
+        ->expectsOutputToContain('Needs you first (Stripe\'s API can\'t do this):')
+        ->expectsOutputToContain('☐ Customer Portal: open Settings → Billing → Customer portal in the Stripe Dashboard')
+        ->expectsOutputToContain('Applied. One step still needs you (above). Do it, then run stripe:provision again.')
+        ->doesntExpectOutputToContain('change(s) failed')
+        ->assertExitCode(1);
+
+    // Everything the API can do was done; the portal was never attempted.
+    expect(count($stripe->applied))->toBe(5)
+        ->and(implode("\n", $stripe->applied))->not->toContain('Portal');
+});
+
+it('says only the portal step is left on the next run', function () {
+    // Everything matches except that the account has no default portal yet.
+    $s      = spc_healthy();
+    $stripe = spc_use(new StripeSnapshot($s->accountId, $s->livemode, true, true, $s->prices, $s->products, null, $s->paymentMethodConfigs, $s->webhooks, []));
+
+    $this->artisan('stripe:provision', ['--force' => true])
+        ->expectsOutputToContain('☐ Customer Portal: open Settings → Billing → Customer portal in the Stripe Dashboard')
+        ->expectsOutputToContain('Nothing else to change. Do the step above, then run stripe:provision again.')
+        ->doesntExpectOutputToContain('already matches')
+        ->assertExitCode(1);
+
+    expect($stripe->applied)->toBe([]);
+
+    // A dry run shows the same step and still exits 0, like any dry run.
+    $this->artisan('stripe:provision', ['--dry-run' => true])
+        ->expectsOutputToContain('☐ Customer Portal: open Settings')
+        ->expectsOutputToContain('Dry run — nothing changed.')
+        ->assertExitCode(0);
 });
 
 it('passes the doctor when everything is wired', function () {

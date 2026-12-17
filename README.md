@@ -89,7 +89,7 @@ php artisan vendor:publish --tag=stripe-doctor-config
 ```
 
 ```php
-// config/stripe-doctor.php
+// In config/stripe-doctor.php, replace the line   'state' => null,   with this:
 'state' => [
     // Your live account id. A live key from any other account is refused.
     'expected_live_account' => 'acct_1AbCdEfGhIjKlMnO',
@@ -160,6 +160,10 @@ live, so what you test is what production runs.
 - **It adopts what you built by hand.** Existing products and prices that match are tagged, not duplicated.
 - **It refuses the wrong account.** A live key that doesn't belong to `expected_live_account` stops it.
 - **It refuses when nothing is defined.** It never guesses what to create.
+- **One click is yours on a new account.** Stripe's API can't create an account's first default
+  Customer Portal. If you define `portal` and the account has none, the plan says so up front:
+  open Settings → Billing → Customer portal in the Stripe Dashboard, click "Save changes" once,
+  and run `stripe:provision` again. Everything else is applied in the meantime.
 
 A new webhook endpoint's signing secret is printed once, because Stripe only shows it once.
 Copy it into your environment when it appears.

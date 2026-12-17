@@ -10,6 +10,8 @@ declare(strict_types=1);
 |
 | One test at a time:
 |   ./vendor/bin/pest tests/Unit/ProvisionPlanFnsTest.php --filter="sets up a brand new account from nothing"
+|   ./vendor/bin/pest tests/Unit/ProvisionPlanFnsTest.php --filter="asks a person for the first portal save instead of planning it"
+|   ./vendor/bin/pest tests/Unit/ProvisionPlanFnsTest.php --filter="asks for nothing once a default portal exists or no portal is wanted"
 |   ./vendor/bin/pest tests/Unit/ProvisionPlanFnsTest.php --filter="adopts a hand built account without duplicating anything"
 |   ./vendor/bin/pest tests/Unit/ProvisionPlanFnsTest.php --filter="plans nothing the second time"
 |   ./vendor/bin/pest tests/Unit/ProvisionPlanFnsTest.php --filter="replaces a price when the amount changes and points the portal at it"
@@ -28,6 +30,7 @@ use Chazbit\StripeDoctor\Domain\ValueObjects\Change\CreateProduct;
 use Chazbit\StripeDoctor\Domain\ValueObjects\Change\CreateWebhook;
 use Chazbit\StripeDoctor\Domain\ValueObjects\Change\RenameProduct;
 use Chazbit\StripeDoctor\Domain\ValueObjects\Change\SetPaymentMethods;
+use Chazbit\StripeDoctor\Domain\ValueObjects\DesiredState;
 use Chazbit\StripeDoctor\Domain\ValueObjects\Change\UpdatePortal;
 use Chazbit\StripeDoctor\Domain\ValueObjects\Change\UpdateWebhook;
 use Chazbit\StripeDoctor\Domain\ValueObjects\PortalFact;
@@ -59,10 +62,23 @@ function sp_with(StripeSnapshot $s, array $changes): StripeSnapshot
 it('sets up a brand new account from nothing', function () {
     $plan = ProvisionPlanFns::plan(Fixtures::want(), Fixtures::empty());
 
-    expect(sp_kinds($plan))->toBe(['CreateProduct', 'CreateProduct', 'CreateProduct', 'UpdatePortal', 'CreateWebhook', 'CreateWebhook'])
+    // No portal change: the API can't create the first default portal, so that is a manual step.
+    expect(sp_kinds($plan))->toBe(['CreateProduct', 'CreateProduct', 'CreateProduct', 'CreateWebhook', 'CreateWebhook'])
         ->and($plan[0]->spec->lookupKey)->toBe('acme_monthly')
-        ->and($plan[3]->configurationId)->toBeNull()
-        ->and($plan[5]->spec->connect)->toBeTrue();
+        ->and($plan[4]->spec->connect)->toBeTrue();
+});
+
+it('asks a person for the first portal save instead of planning it', function () {
+    expect(ProvisionPlanFns::manualSteps(Fixtures::want(), Fixtures::empty()))->toBe([
+        'Customer Portal: open Settings → Billing → Customer portal in the Stripe Dashboard and click "Save changes" once (Stripe\'s API can\'t create the first default portal), then run stripe:provision again to apply your portal settings.',
+    ]);
+});
+
+it('asks for nothing once a default portal exists or no portal is wanted', function () {
+    $noPortalWanted = new DesiredState(products: Fixtures::want()->products);
+
+    expect(ProvisionPlanFns::manualSteps(Fixtures::want(), Fixtures::handBuilt()))->toBe([])
+        ->and(ProvisionPlanFns::manualSteps($noPortalWanted, Fixtures::empty()))->toBe([]);
 });
 
 it('adopts a hand built account without duplicating anything', function () {

@@ -283,13 +283,6 @@ final class StripeApiAccountGateway implements StripeAccountPort
 
     private function updatePortal(UpdatePortal $c): string
     {
-        if ($c->configurationId === null) {
-            throw new StripeDoctorException(
-                'There is no default Customer Portal configuration yet. Open Settings → Billing → Customer portal in the '
-                . 'Stripe Dashboard and click Save once (that creates the default), then run stripe:provision again.'
-            );
-        }
-
         // Resolve the switchable lookup keys now — prices may have been created moments ago.
         $byProduct = [];
         if ($c->spec->switchableLookupKeys !== []) {

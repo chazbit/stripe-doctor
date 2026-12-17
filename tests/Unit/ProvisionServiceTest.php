@@ -15,6 +15,7 @@ declare(strict_types=1);
 |   ./vendor/bin/pest tests/Unit/ProvisionServiceTest.php --filter="records a failed change and still applies the rest"
 |   ./vendor/bin/pest tests/Unit/ProvisionServiceTest.php --filter="explains a Stripe it cannot read"
 |   ./vendor/bin/pest tests/Unit/ProvisionServiceTest.php --filter="refuses to plan when nothing is defined"
+|   ./vendor/bin/pest tests/Unit/ProvisionServiceTest.php --filter="carries the manual step with the plan and applies the rest"
 */
 
 use Chazbit\StripeDoctor\Application\Dto\AppliedChange;
@@ -89,4 +90,18 @@ it('refuses to plan when nothing is defined', function () {
 
     expect(fn () => $service->plan())->toThrow(StripeDoctorException::class, 'Nothing to provision: no plans are defined.');
     expect($stripe->applied)->toBe([]);
+});
+
+it('carries the manual step with the plan and applies the rest', function () {
+    $stripe  = new FakeStripeAccount(Fixtures::empty());
+    $service = sps_service($stripe);
+
+    $plan    = $service->plan();
+    $outcome = $service->apply($plan);
+
+    expect($plan->needsAPerson())->toBeTrue()
+        ->and($plan->manualSteps[0])->toStartWith('Customer Portal: open Settings → Billing → Customer portal')
+        ->and($outcome->failureCount())->toBe(0)
+        ->and(count($stripe->applied))->toBe(5)
+        ->and(implode("\n", $stripe->applied))->not->toContain('Portal');
 });
