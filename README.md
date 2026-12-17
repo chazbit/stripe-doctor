@@ -4,15 +4,28 @@
 [![Packagist](https://img.shields.io/packagist/v/chazbit/stripe-doctor)](https://packagist.org/packages/chazbit/stripe-doctor)
 [![License](https://img.shields.io/packagist/l/chazbit/stripe-doctor)](LICENSE)
 
-One command that tells you what's wrong with your Laravel app's Stripe setup.
+**Check your Laravel app's Stripe setup, and build it from code.** Two artisan commands:
+
+- **`stripe:doctor` reads.** It tells you what's wrong with your Stripe account: a test key in
+  production, dead webhooks, undelivered events. It changes nothing and needs no setup.
+- **`stripe:provision` writes.** It sets up your products, prices, Customer Portal, payment
+  methods and webhook endpoints in Stripe from one config file, the same way in your sandbox
+  and in live. No clicking through the dashboard twice.
 
 ```bash
 composer require chazbit/stripe-doctor
+```
+
+That's the whole install. Works with or without [Laravel Cashier](https://laravel.com/docs/billing).
+
+## Check: `stripe:doctor`
+
+```bash
 php artisan stripe:doctor
 ```
 
-That's the whole install. There is nothing to configure before the first run. It reads your
-Stripe account, changes nothing, and prints what it found:
+There is nothing to configure before the first run. It reads your Stripe account and prints
+what it found:
 
 ```
 LIVE Stripe account acct_1AbCdEfGhIjKlMnO
@@ -32,7 +45,7 @@ LIVE Stripe account acct_1AbCdEfGhIjKlMnO
 setting Stripe's API can't read, and `–` is something that wasn't checked, with the reason.
 The command exits with code 1 when anything is `✗`, so it works in CI and on a schedule.
 
-## What it checks with no setup
+With no setup it checks:
 
 - **The key against the environment.** A test key in production fails. A live key anywhere
   else is a warning.
@@ -41,48 +54,17 @@ The command exits with code 1 when anything is `✗`, so it works in CI and on a
   two endpoints point at the same URL.
 - **Events Stripe couldn't deliver** in the last 24 hours.
 
-### With Laravel Cashier
+Once you define your plans (next section), it also checks every price, the Customer Portal,
+payment methods and your webhook endpoints against that definition.
 
-If [Cashier](https://laravel.com/docs/billing) is installed, Stripe Doctor finds it and also checks:
+## Set up: `stripe:provision`
 
-- an endpoint exists in Stripe for Cashier's webhook route, and it's enabled
-- the endpoint receives every event Cashier handles (the list in `cashier.webhook.events`)
-- `STRIPE_WEBHOOK_SECRET` is set. Cashier only verifies Stripe's signature when it is.
+Describe your Stripe account once, in code. `stripe:provision` makes the real account match
+it, and `stripe:doctor` checks the account against the same definition from then on.
 
-In production these are failures. Anywhere else they're warnings, because a laptop or a staging
-box may not be wired to Stripe on purpose. On an `http://` address such as `http://localhost`
-the endpoint check is skipped.
+### Define your plans
 
-Cashier is not a dependency. Without it, none of this runs.
-
-### Where the Stripe key comes from
-
-The first one of these that is set:
-
-1. `STRIPE_SECRET_KEY` (this package's own setting)
-2. Cashier's `STRIPE_SECRET`
-3. `config('services.stripe.secret')`
-
-A restricted key needs read access to the account, products, prices, Customer Portal
-configurations, payment method configurations, webhook endpoints and events.
-
-## Run it every night
-
-```php
-// routes/console.php
-Schedule::command('stripe:doctor --mail')->dailyAt('06:10');
-```
-
-`--mail` emails the report only when something failed. Set the address with
-`STRIPE_DOCTOR_ALERT_EMAIL`, or pass `--to=you@example.com`.
-
-## Define your plans
-
-Tell Stripe Doctor what your Stripe account should look like and it checks that too: every
-price exists and charges the right amount, the Customer Portal is set the way you want, the
-right payment methods are on, and your webhook endpoints receive the events you need.
-
-Publish the config and fill in `state`:
+Publish the config:
 
 ```bash
 php artisan vendor:publish --tag=stripe-doctor-config
@@ -125,23 +107,7 @@ php artisan vendor:publish --tag=stripe-doctor-config
 Every section is optional. `currency` defaults to `usd`. A webhook can also take `connect`
 (listen to connected accounts), `description` and `api_version`.
 
-### If your prices already live somewhere
-
-A second copy of your price list is how the two drift apart. Build the definition from the
-config you already have by binding your own source in a service provider:
-
-```php
-use Chazbit\StripeDoctor\Application\Ports\DesiredStateSource;
-
-$this->app->bind(DesiredStateSource::class, MyStripeDefinition::class);
-```
-
-`MyStripeDefinition::desiredState()` returns a `DesiredState` value object. Return `null`
-for "nothing defined yet".
-
-## Make Stripe match: `stripe:provision`
-
-Once your plans are defined, this makes the account match them:
+### Apply it
 
 ```bash
 php artisan stripe:provision --dry-run   # show the changes, change nothing
@@ -149,9 +115,25 @@ php artisan stripe:provision             # show the changes, then ask
 php artisan stripe:provision --force     # apply without asking (CI)
 ```
 
-It creates missing products and prices, sets the Customer Portal and payment methods, and
-creates or repairs webhook endpoints. The same definition is applied to your sandbox and to
-live, so what you test is what production runs.
+On a new account, the definition above plans this:
+
+```
+TEST (sandbox) account acct_1AbCdEfGhIjKlMnO
+
+  1. Create product "Acme Monthly" with price $10.00/month (acme_monthly)
+  2. Create product "Acme Yearly" with price $99.00/year (acme_annual)
+  3. Create product "Acme Lifetime" with price $299.00 once (acme_lifetime)
+  4. Payment methods "Default": turn OFF affirm, amazon_pay, cashapp, klarna
+  5. Create webhook https://example.com/stripe/webhook (your account; checkout.session.completed, invoice.paid, customer.subscription.deleted)
+
+  Needs you first (Stripe's API can't do this):
+  ☐ Customer Portal: open Settings → Billing → Customer portal in the Stripe Dashboard and click "Save changes" once (Stripe's API can't create the first default portal), then run stripe:provision again to apply your portal settings.
+
+ Apply 5 change(s) to the sandbox? (yes/no) [yes]:
+```
+
+Point it at your live key and it plans the same thing there, so what you tested is what
+production runs.
 
 - **It asks first,** and on a live account the default answer is No.
 - **It never deletes.** A price that changed is replaced by a new one; the old one is
@@ -166,7 +148,21 @@ live, so what you test is what production runs.
   and run `stripe:provision` again. Everything else is applied in the meantime.
 
 A new webhook endpoint's signing secret is printed once, because Stripe only shows it once.
-Copy it into your environment when it appears.
+Copy it into your `.env` when it appears.
+
+### If your prices already live somewhere
+
+A second copy of your price list is how the two drift apart. Build the definition from the
+config you already have by binding your own source in a service provider:
+
+```php
+use Chazbit\StripeDoctor\Application\Ports\DesiredStateSource;
+
+$this->app->bind(DesiredStateSource::class, MyStripeDefinition::class);
+```
+
+`MyStripeDefinition::desiredState()` returns a `DesiredState` value object. Return `null`
+for "nothing defined yet".
 
 ### Charge by lookup key
 
@@ -181,6 +177,60 @@ $priceId = app(PriceIdResolver::class)->priceId('acme_monthly');
 
 Use `$priceId` wherever you would have pasted a price id. The answer is cached for ten
 minutes (`price_cache_seconds`), and `stripe:provision` clears the cache when it changes a price.
+
+## Environment variables
+
+Nothing is required if Cashier's `STRIPE_SECRET` is already set. Otherwise add what you need
+to your app's `.env` (the same list is in [`.env.example`](.env.example)):
+
+```dotenv
+# Your Stripe secret key: sk_test_... locally, sk_live_... in production.
+STRIPE_SECRET_KEY=
+
+# The signing secret stripe:provision prints once when it creates your webhook endpoint (whsec_...).
+# The name is whatever you put in 'secret_env' for that webhook.
+STRIPE_WEBHOOK_SECRET=
+
+# Optional. Where `stripe:doctor --mail` sends a failing report.
+STRIPE_DOCTOR_ALERT_EMAIL=
+
+# Optional. The Stripe API version this package's calls are pinned to.
+# STRIPE_API_VERSION=2025-06-30.basil
+```
+
+The Stripe key is taken from the first of these that is set:
+
+1. `STRIPE_SECRET_KEY` (this package's own setting)
+2. Cashier's `STRIPE_SECRET`
+3. `config('services.stripe.secret')`
+
+For `stripe:doctor` alone, a restricted key needs read access to the account, products, prices,
+Customer Portal configurations, payment method configurations, webhook endpoints and events.
+`stripe:provision` also needs write access to those it changes.
+
+## With Laravel Cashier
+
+If [Cashier](https://laravel.com/docs/billing) is installed, Stripe Doctor finds it and also checks:
+
+- an endpoint exists in Stripe for Cashier's webhook route, and it's enabled
+- the endpoint receives every event Cashier handles (the list in `cashier.webhook.events`)
+- `STRIPE_WEBHOOK_SECRET` is set. Cashier only verifies Stripe's signature when it is.
+
+In production these are failures. Anywhere else they're warnings, because a laptop or a staging
+box may not be wired to Stripe on purpose. On an `http://` address such as `http://localhost`
+the endpoint check is skipped.
+
+Cashier is not a dependency. Without it, none of this runs.
+
+## Run it every night
+
+```php
+// routes/console.php
+Schedule::command('stripe:doctor --mail')->dailyAt('06:10');
+```
+
+`--mail` emails the report only when something failed. Set the address with
+`STRIPE_DOCTOR_ALERT_EMAIL`, or pass `--to=you@example.com`.
 
 ## Your own checks
 
