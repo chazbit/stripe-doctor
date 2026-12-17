@@ -14,8 +14,12 @@ jobs:
         php: ['8.3', '8.4', '8.5']
         laravel: ['11.*', '12.*', '13.*']
         include:
+          # Laravel 11 no longer gets security fixes, so every 11.x release carries open advisories
+          # and Composer refuses to install it. These jobs keep the package working for apps that
+          # are still on 11, so Composer's advisory block is lifted for them and only for them.
           - laravel: '11.*'
             testbench: '9.*'
+            no_blocking: '1'
           - laravel: '12.*'
             testbench: '10.*'
           - laravel: '13.*'
@@ -24,7 +28,7 @@ jobs:
     name: PHP ${{ matrix.php }} / Laravel ${{ matrix.laravel }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -32,6 +36,11 @@ jobs:
           coverage: none
 
       - name: Install dependencies
+        env:
+          # Empty for Laravel 12 and 13, so the block stays on there. Composer 2.9 reads the
+          # first name and later versions the second; setting both covers either.
+          COMPOSER_NO_SECURITY_BLOCKING: ${{ matrix.no_blocking }}
+          COMPOSER_NO_BLOCKING: ${{ matrix.no_blocking }}
         run: |
           composer require "laravel/framework:${{ matrix.laravel }}" "orchestra/testbench:${{ matrix.testbench }}" --dev --no-interaction --no-update
           composer update --prefer-dist --no-interaction
