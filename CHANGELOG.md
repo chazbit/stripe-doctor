@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.2
+
+Documentation only; the code is the same as 0.1.1.
+
+- README reorganised: both commands lead the page, and setting Stripe up from code
+  (`stripe:provision`) now comes straight after the first check. It also lists the
+  environment variables.
+- Added `.env.example` as a reference for the variables the package reads from your app's `.env`.
+
 ## 0.1.1
 
 Found by running `stripe:provision` against a brand-new Stripe sandbox.
@@ -9,7 +18,10 @@ Found by running `stripe:provision` against a brand-new Stripe sandbox.
   every run. It is now shown with the plan as a step for a person, and nothing is reported as failed.
 - `stripe:provision` exits 1 while that step is outstanding, so a CI run still notices.
 - `stripe:doctor` says how to fix a missing default portal.
-- README: says where the `state` block goes in the config file.
+- README reorganised: both commands lead the page, and setting Stripe up from code
+  (`stripe:provision`) now comes straight after the first check. It also says where the `state`
+  block goes in the config file, and lists the environment variables.
+- Added `.env.example` as a reference for the variables the package reads from your app's `.env`.
 
 ## 0.1.0
 
